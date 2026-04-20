@@ -1,0 +1,59 @@
+*.lnk
+Tester.py
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+venv/
+.venv/
+
+# Jupyter
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Claude
+.claude/
+CLAUDE.md
+.claudeignore
+
+# Large data artifacts (hosted on HF Hub -- see plans/public-distribution.md)
+vectorCache.parquet
+
+# OS
+.DS_Store
+
+# IDE
+.idea/
+
+# Plans
+plans/
+
+# Certificates / keys
+*.pem
+*.key
+*.crt
+*.p12
+*.cert
+
+# Scratch / internal docs (not for public repo)
+preview.html
+screenshot.py
+snap.js
+*-plan.md
+rework.md
+STYLE_GUIDE.md
+Lion.png
+BaseUI.png
+
+# IDE / local tooling
+.vscode/
+.rtk/
