@@ -1,10 +1,22 @@
-# Hybrid Movie Search Engine
+# Hybrid Semantic Search Engine
+
+Keyword search, meaning-based search, and the best of both. Personal project, January–April 2026.
+
+[Project page](https://www.aryanrishi.com/projects/movie-search)
 
 A search engine over **1M+ movies** from the IMDB and TMDB datasets, combining three complementary retrieval strategies -- lexical BM25, semantic vector search, and a hybrid fusion of both -- behind a Streamlit UI.
 
 Built to explore how modern hybrid retrieval (the same pattern that powers production RAG systems) behaves on a real-world, messy, long-tail corpus.
 
-![Hero](screenshots/1.png)
+<p align="center">
+  <img src="media/search_ui.webp" alt="The Streamlit search interface with a grid of movie results" width="720">
+  <br>
+  <em>Search across 1M+ films with three retrieval modes.</em>
+</p>
+
+| **1M+** | **3** | **768-d** |
+|:---:|:---:|:---:|
+| deduplicated films indexed from IMDB and TMDB | retrieval modes: lexical, semantic and hybrid | description embeddings in an int8-quantised HNSW index |
 
 ---
 
@@ -24,15 +36,11 @@ Pure semantic search (dense vectors) captures meaning, but can drift on proper n
 
 `multi_match` over `Title` and `Description`. Classical term-frequency scoring -- great for exact titles, franchise names, and unique keywords. Scores are min-max normalised across the result set so they're comparable to the semantic side during fusion.
 
-![Lexical](screenshots/ComedyLexical.png)
-
 ### Semantic (kNN over dense vectors)
 
 Descriptions are embedded with [`sentence-transformers/all-mpnet-base-v2`](https://huggingface.co/sentence-transformers/all-mpnet-base-v2) into 768-dim vectors and indexed with Elasticsearch's `dense_vector` field using **int8 HNSW quantisation** (`m=16`, `ef_construction=200`, cosine similarity). At query time the input is encoded by the same model and searched with `knn` (`num_candidates=200` by default, tunable in the UI).
 
 Query embeddings are memoised in an in-process LRU cache (`QUERY_CACHE_SIZE`, default 256) so repeat queries skip the model call entirely.
-
-![Semantic](screenshots/ComedySemantic.png)
 
 ### Hybrid (Reciprocal Rank Fusion)
 
@@ -45,7 +53,13 @@ rrf_score(doc) = Σ  1 / (k + rank_i(doc))
 
 where `k = 60` (the conventional RRF constant from Cormack et al. 2009) and `i` ranges over the contributing lists. Rank-based fusion side-steps the need to normalise BM25 and cosine scores onto the same scale.
 
-![Hybrid](screenshots/ComedyHybrid.png)
+### Same query, three answers
+
+The query `"comedy"` under each mode: literal keyword matches, meaning-based matches, and the fused ranking.
+
+| Lexical | Semantic | Hybrid |
+|:---:|:---:|:---:|
+| <img src="media/comedy_lexical.webp" alt="Top results for comedy in lexical mode" width="270"> | <img src="media/comedy_semantic.webp" alt="Top results for comedy in semantic mode" width="270"> | <img src="media/comedy_hybrid.webp" alt="Top results for comedy in hybrid mode" width="270"> |
 
 ---
 
@@ -73,6 +87,9 @@ benchmark.py        Latency harness -- p50/p95/p99/mean per mode
 
 ### Index mapping (abridged)
 
+<details>
+<summary>Elasticsearch field types and the int8 HNSW settings</summary>
+
 ```python
 {
   "Title":       {"type": "text"},
@@ -95,6 +112,8 @@ benchmark.py        Latency harness -- p50/p95/p99/mean per mode
 ```
 
 `int8_hnsw` trades a small amount of recall for ~4x smaller vector storage vs. `float` HNSW, which matters at the 1M-document scale. All results additionally filter on `Poster` to only return documents with a usable poster URL so the UI stays visually consistent.
+
+</details>
 
 ---
 
@@ -128,6 +147,9 @@ cp .env.example .env
 # edit .env with your Elasticsearch credentials
 ```
 
+<details>
+<summary>All environment variables</summary>
+
 | Variable           | Default                    | Description |
 |--------------------|----------------------------|-------------|
 | `ES_URL`           | `https://localhost:9200`   | Elasticsearch URL |
@@ -138,6 +160,8 @@ cp .env.example .env
 | `MODEL_NAME`       | `all-mpnet-base-v2`        | Sentence-transformer model |
 | `QUERY_CACHE_SIZE` | `256`                      | LRU entries for query embeddings |
 | `DATASET_SOURCE`   | `imdb`                     | `imdb`, `tmdb`, or `both` |
+
+</details>
 
 ### 3. Ingest
 
@@ -161,7 +185,7 @@ The sidebar lets you choose the search mode, `top_k`, and `num_candidates` (for 
 
 ## Testing
 
-61 tests live in `tests/test_search.py` and `tests/test_data_pipeline.py`. The Elasticsearch client and sentence-transformer model are both mocked -- tests run in seconds with no external dependencies.
+34 tests live in `tests/test_search.py` and `tests/test_data_pipeline.py`. The Elasticsearch client and sentence-transformer model are both mocked -- tests run in seconds with no external dependencies.
 
 ```bash
 pytest -v
@@ -183,6 +207,9 @@ The harness runs **21 queries x 5 iterations** (the first iteration per mode is 
 
 ## Key design decisions
 
+<details>
+<summary>Why RRF, parallel queries, int8 quantisation, caching and idempotent IDs</summary>
+
 - **RRF, not weighted score blending** -- avoids the headache of calibrating BM25's unbounded scores against cosine similarity's `[0, 1]` range, and is robust to either side producing an outlier score.
 - **Parallel hybrid execution** -- the two ES queries are independent, so running them concurrently cuts hybrid latency to roughly `max(lexical, semantic)` rather than their sum.
 - **int8 HNSW quantisation** -- chosen to keep the 1M-vector index memory-resident on a 16 GB machine; the quality hit vs. full-precision is minimal for `all-mpnet-base-v2` embeddings at this scale.
@@ -190,3 +217,5 @@ The harness runs **21 queries x 5 iterations** (the first iteration per mode is 
 - **Poster-URL filter in every query** -- pushes presentation constraints into ES rather than post-filtering in Python, which would force oversampling.
 - **Document IDs as `{Title}_{Year}`** -- gives free deduplication when merging IMDB and TMDB, and makes re-ingestion idempotent.
 - **`replicas=0` + `refresh_interval=-1` during bulk load** -- standard ES ingestion hot path; restored after the bulk completes.
+
+</details>
