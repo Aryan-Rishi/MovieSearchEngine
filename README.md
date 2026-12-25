@@ -14,9 +14,9 @@ Built to explore how modern hybrid retrieval (the same pattern that powers produ
   <em>Search across 1M+ films with three retrieval modes.</em>
 </p>
 
-| **1M+** | **3** | **&lt; 100 ms** |
+| **1M+** | **3** | **768-d** |
 |:---:|:---:|:---:|
-| deduplicated films indexed from IMDB and TMDB | retrieval modes: lexical, semantic and hybrid | hybrid query latency over the full index, with an embedding cache |
+| deduplicated films indexed from IMDB and TMDB | retrieval modes: lexical, semantic and hybrid | description embeddings in an int8-quantised HNSW index |
 
 ---
 
@@ -185,7 +185,7 @@ The sidebar lets you choose the search mode, `top_k`, and `num_candidates` (for 
 
 ## Testing
 
-61 tests live in `tests/test_search.py` and `tests/test_data_pipeline.py`. The Elasticsearch client and sentence-transformer model are both mocked -- tests run in seconds with no external dependencies.
+34 tests live in `tests/test_search.py` and `tests/test_data_pipeline.py`. The Elasticsearch client and sentence-transformer model are both mocked -- tests run in seconds with no external dependencies.
 
 ```bash
 pytest -v
